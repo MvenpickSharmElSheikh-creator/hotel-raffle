@@ -1,0 +1,280 @@
+
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<title>نظام قرعة الفندق</title>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
+
+<style>
+body{
+font-family: Arial, sans-serif;
+direction:rtl;
+text-align:center;
+margin:0;
+background-size:cover;
+background-position:center;
+color:white;
+}
+
+.overlay{
+background:rgba(0,0,0,0.65);
+min-height:100vh;
+padding:20px;
+}
+
+h1{
+font-size:40px;
+margin-top:10px;
+}
+
+.controls{
+background:rgba(30,41,59,0.85);
+padding:20px;
+border-radius:12px;
+max-width:750px;
+margin:auto;
+}
+
+button{
+padding:12px 25px;
+margin:10px;
+font-size:18px;
+border:none;
+border-radius:8px;
+cursor:pointer;
+}
+
+.load{background:#3b82f6;color:white;}
+.draw{background:#22c55e;color:white;}
+.export{background:#f59e0b;color:white;}
+
+.display{
+margin-top:40px;
+font-size:42px;
+}
+
+.name{font-size:70px;font-weight:bold;}
+.job{font-size:36px;}
+.gift{font-size:48px;margin-top:20px;color:#ffd700}
+
+.logo{
+max-height:100px;
+margin-bottom:10px;
+}
+
+canvas{
+position:fixed;
+top:0;
+left:0;
+pointer-events:none;
+}
+
+</style>
+</head>
+
+<body>
+
+<canvas id="confetti"></canvas>
+
+<div class="overlay">
+
+<img id="logo" class="logo">
+
+<h1>🎉 قرعة موظفي الفندق 🎉</h1>
+
+<div class="controls">
+
+<p>رفع لوجو الفندق</p>
+<input type="file" id="logoUpload">
+
+<p>رفع صورة خلفية</p>
+<input type="file" id="bgUpload">
+
+<p>رفع شيت الموظفين</p>
+<input type="file" id="empFile">
+
+<p>رفع شيت الهدايا</p>
+<input type="file" id="giftFile">
+
+<br>
+
+<button class="load" onclick="loadFiles()">تحميل البيانات</button>
+<button class="draw" onclick="draw()">إجراء السحب</button>
+<button class="export" onclick="exportReport()">تقرير Excel</button>
+
+</div>
+
+<div class="display">
+
+<div class="name" id="empName">---</div>
+<div class="job" id="empJob"></div>
+<div class="gift" id="giftName"></div>
+
+</div>
+
+</div>
+
+<audio id="winSound">
+<source src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_c8c8a73467.mp3?filename=success-fanfare-trumpets-6185.mp3">
+</audio>
+
+<script>
+
+let employees=[]
+let gifts=[]
+let results=[]
+
+function loadFiles(){
+
+let emp=document.getElementById("empFile").files[0]
+let gift=document.getElementById("giftFile").files[0]
+
+if(!emp || !gift){
+alert("يرجى رفع الملفات")
+return
+}
+
+let r1=new FileReader()
+r1.onload=function(e){
+let data=new Uint8Array(e.target.result)
+let wb=XLSX.read(data,{type:'array'})
+let sheet=wb.Sheets[wb.SheetNames[0]]
+employees=XLSX.utils.sheet_to_json(sheet)
+}
+r1.readAsArrayBuffer(emp)
+
+let r2=new FileReader()
+r2.onload=function(e){
+let data=new Uint8Array(e.target.result)
+let wb=XLSX.read(data,{type:'array'})
+let sheet=wb.Sheets[wb.SheetNames[0]]
+gifts=XLSX.utils.sheet_to_json(sheet)
+}
+r2.readAsArrayBuffer(gift)
+
+alert("تم تحميل البيانات")
+
+}
+
+function draw(){
+
+if(employees.length==0 || gifts.length==0){
+alert("لا يوجد بيانات كافية")
+return
+}
+
+let ei=Math.floor(Math.random()*employees.length)
+let gi=Math.floor(Math.random()*gifts.length)
+
+let emp=employees.splice(ei,1)[0]
+let gift=gifts.splice(gi,1)[0]
+
+let rec={
+name:emp.Name||emp["الاسم"],
+id:emp.ID||emp["رقم"],
+job:emp.Job||emp["الوظيفة"],
+gift:gift.Gift||gift["اسم الهدية"],
+giftid:gift.GiftID||gift["رقم"]
+}
+
+results.push(rec)
+
+document.getElementById("empName").innerText=rec.name
+document.getElementById("empJob").innerText=rec.job
+document.getElementById("giftName").innerText="🎁 "+rec.gift
+
+document.getElementById("winSound").play()
+
+confetti()
+
+}
+
+function exportReport(){
+
+if(results.length==0){
+alert("لا يوجد نتائج")
+return
+}
+
+let ws=XLSX.utils.json_to_sheet(results)
+let wb=XLSX.utils.book_new()
+
+XLSX.utils.book_append_sheet(wb,ws,"Results")
+
+XLSX.writeFile(wb,"نتيجة_القرعة.xlsx")
+
+}
+
+document.getElementById("logoUpload").addEventListener("change",function(){
+
+let file=this.files[0]
+let reader=new FileReader()
+
+reader.onload=function(e){
+document.getElementById("logo").src=e.target.result
+}
+
+reader.readAsDataURL(file)
+
+})
+
+document.getElementById("bgUpload").addEventListener("change",function(){
+
+let file=this.files[0]
+let reader=new FileReader()
+
+reader.onload=function(e){
+document.body.style.backgroundImage="url('"+e.target.result+"')"
+}
+
+reader.readAsDataURL(file)
+
+})
+
+function confetti(){
+
+let canvas=document.getElementById("confetti")
+let ctx=canvas.getContext("2d")
+
+canvas.width=window.innerWidth
+canvas.height=window.innerHeight
+
+let pieces=[]
+
+for(let i=0;i<200;i++){
+pieces.push({
+x:Math.random()*canvas.width,
+y:Math.random()*canvas.height,
+size:Math.random()*8+4,
+speed:Math.random()*3+2
+})
+}
+
+function update(){
+
+ctx.clearRect(0,0,canvas.width,canvas.height)
+
+pieces.forEach(p=>{
+
+ctx.fillStyle="hsl("+Math.random()*360+",100%,50%)"
+ctx.fillRect(p.x,p.y,p.size,p.size)
+
+p.y+=p.speed
+
+if(p.y>canvas.height)p.y=0
+
+})
+
+requestAnimationFrame(update)
+
+}
+
+update()
+
+}
+
+</script>
+
+</body>
+</html>
